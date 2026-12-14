@@ -10,7 +10,7 @@ body{margin:0;background:var(--p);color:var(--i);font-family:"Noto Sans JP",sans
 .wrap{width:min(1040px,calc(100% - 28px));margin:auto}
 .bar{background:var(--r);color:#fff}
 .bar .wrap{min-height:62px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.brand{font:700 1.25rem "Noto Serif JP";text-decoration:none;color:#fff}
+.brand{white-space:nowrap;flex-shrink:0;font:700 1.25rem "Noto Serif JP";text-decoration:none;color:#fff}
 .navlinks{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .toplink{color:#fff;text-decoration:none;border:1px solid #ffffff99;border-radius:3px;padding:6px 10px;font-size:.8rem}
 .toplink:hover{background:#ffffff22}
@@ -147,31 +147,12 @@ footer a{color:var(--p)}
       </fieldset>
 
       <fieldset>
-        <legend>ご来店情報</legend>
-        <div class="row">
-          <div>
-            <label for="f_name">お名前<span class="req">必須</span></label>
-            <input type="text" name="name" id="f_name" maxlength="80" autocomplete="name" required>
-          </div>
-          <div>
-            <label for="f_tel">お電話番号<span class="req">必須</span></label>
-            <input type="tel" name="tel" id="f_tel" maxlength="30" autocomplete="tel" required>
-          </div>
-        </div>
-        <div class="row">
-          <div>
-            <label for="f_email">メールアドレス<span class="req">必須</span></label>
-            <input type="email" name="email" id="f_email" maxlength="180" autocomplete="email" required placeholder="確認メールをお送りします">
-          </div>
-          <div>
-            <label for="f_people">人数<span class="req">必須</span></label>
-            <input type="number" name="people" id="f_people" min="1" max="45" value="2" inputmode="numeric" required>
-          </div>
-        </div>
+        <legend>ご来店日時・人数</legend>
+        <p id="closedDatesNote" class="seat-note" hidden></p>
         <div class="row">
           <div>
             <label for="f_date">ご希望日<span class="req">必須</span></label>
-            <input type="date" name="date" id="f_date" required>
+            <input type="date" name="date" id="f_date" aria-describedby="closedDatesNote dateAvailability" required>
             <p class="date-availability" id="dateAvailability" role="status"></p>
           </div>
           <div>
@@ -185,6 +166,32 @@ footer a{color:var(--p)}
         <div class="december-notice" id="decemberNotice" role="status">
           <strong>12月にご予約のお客様へ</strong>
           <span id="decemberNoticeText">年末年始はご予約を承れない場合があります。その場合、080-3981-1369からお電話することがありますので、あらかじめご了承ください。</span>
+        </div>
+        <div class="row">
+          <div>
+            <label for="f_people">人数<span class="req">必須</span></label>
+            <input type="number" name="people" id="f_people" min="1" max="45" value="2" inputmode="numeric" required>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>ご連絡先</legend>
+        <div class="row">
+          <div>
+            <label for="f_name">お名前<span class="req">必須</span></label>
+            <input type="text" name="name" id="f_name" maxlength="80" autocomplete="name" required>
+          </div>
+          <div>
+            <label for="f_tel">お電話番号<span class="req">必須</span></label>
+            <input type="tel" name="tel" id="f_tel" maxlength="30" autocomplete="tel" required>
+          </div>
+        </div>
+        <div class="row single">
+          <div>
+            <label for="f_email">メールアドレス<span class="req">必須</span></label>
+            <input type="email" name="email" id="f_email" maxlength="180" autocomplete="email" required placeholder="確認メールをお送りします">
+          </div>
         </div>
       </fieldset>
 
@@ -447,6 +454,13 @@ function syncDateAvailability(){
 }
 function applyAvailability(dates){
   closedDates = new Set((Array.isArray(dates) ? dates : []).filter(function(date){ return /^\d{4}-\d{2}-\d{2}$/.test(date); }));
+  const upcoming = Array.from(closedDates).filter(date => date >= localDateString(new Date())).sort();
+  const note = document.getElementById('closedDatesNote');
+  const formatter = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo', year:'numeric', month:'short', day:'numeric'});
+  note.textContent = upcoming.length
+    ? 'ネット予約の受付停止日：' + upcoming.map(date => formatter.format(new Date(date + 'T00:00:00+09:00'))).join('、')
+    : '';
+  note.hidden = upcoming.length === 0;
   if(dateInput.value) syncDateAvailability();
 }
 function addReservationTimes(startHour, startMinute, endHour, endMinute, canAdd){
