@@ -214,14 +214,39 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
           <label><input type="radio" name="rtype" value="course" checked> コース料理</label>
           <label><input type="radio" name="rtype" value="seat"> お席のみ</label>
         </div>
+      </fieldset>
+
+      <fieldset id="courseFields">
+        <legend>コース内容</legend>
+        <div id="courseOffers" role="group" aria-label="コースを選ぶ"></div>
+        <div class="row single"><div class="choice-emphasis">
+            <label for="f_course">ご希望のコース（割引後の料金）</label>
+            <select name="course" id="f_course">
+              <option value="福林コース">福林コース（お一人様 3,000円）</option>
+              <option value="招福コース">招福コース（お一人様 3,500円）</option>
+              <option value="家族コース">家族コース（2〜4名様 合計 5,800円）</option>
+              <option value="まだ決めていない・相談したい">まだ決めていない・相談したい</option>
+            </select>
+            <div class="course-guide" id="courseGuide" aria-live="polite"></div>
+        </div></div>
         <p class="course-offer" hidden>
           <strong>12月31日までのご来店限定</strong><br>
           コースのネット予約で <b>お一人様200円引き</b>
           <span class="offer-clock">年末まであと <span role="timer" id="offerTimer"></span></span>
           <small id="offerLast"></small>
-          <small>家族コースも対象です。お席のみのご予約・飲み放題の追加料金は割引対象外です。</small>
+          <small>家族コースも対象です。飲み放題の追加料金は割引対象外です。</small>
         </p>
-        <div id="courseOffers" role="group" aria-label="コースを選ぶ"></div>
+        <p class="course-note" id="courseNote">福林コース・招福コースは<strong>2名様から</strong>、家族コースは<strong>2〜4名様</strong>で承ります。コース料理のご予約は午後の時間帯をお選びください。</p>
+        <div class="row single"><div class="choice-emphasis">
+            <label for="f_drink">飲み放題（お一人様）</label>
+            <select name="drink" id="f_drink">
+              <option value="none">希望しない（＋0円）</option>
+              <option value="alcohol">2時間飲み放題（お一人様＋2,000円／90分オーダーストップ）</option>
+              <option value="softdrink">ソフトドリンク飲み放題（お一人様＋500円）</option>
+            </select>
+            <p class="formnote">2時間飲み放題のラストオーダーは開始から90分後です。</p>
+            <div class="course-total" id="courseTotal" aria-live="polite"></div>
+        </div></div>
       </fieldset>
 
       <fieldset>
@@ -271,31 +296,6 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
             <input type="email" name="email" id="f_email" maxlength="180" autocomplete="email" required placeholder="確認メールをお送りします">
           </div>
         </div>
-      </fieldset>
-
-      <fieldset id="courseFields">
-        <legend>コース内容</legend>
-        <p class="course-note" id="courseNote">福林コース・招福コースは<strong>2名様から</strong>、家族コースは<strong>2〜4名様</strong>で承ります。コース料理のご予約は午後の時間帯をお選びください。</p>
-        <div class="row single"><div class="choice-emphasis">
-            <label for="f_course">ご希望のコース（割引後の料金）</label>
-            <select name="course" id="f_course">
-              <option value="福林コース">福林コース（お一人様 3,000円）</option>
-              <option value="招福コース">招福コース（お一人様 3,500円）</option>
-              <option value="家族コース">家族コース（2〜4名様 合計 5,800円）</option>
-              <option value="まだ決めていない・相談したい">まだ決めていない・相談したい</option>
-            </select>
-            <div class="course-guide" id="courseGuide" aria-live="polite"></div>
-        </div></div>
-        <div class="row single"><div class="choice-emphasis">
-            <label for="f_drink">飲み放題（お一人様）</label>
-            <select name="drink" id="f_drink">
-              <option value="none">希望しない（＋0円）</option>
-              <option value="alcohol">2時間飲み放題（お一人様＋2,000円／90分オーダーストップ）</option>
-              <option value="softdrink">ソフトドリンク飲み放題（お一人様＋500円）</option>
-            </select>
-            <p class="formnote">2時間飲み放題のラストオーダーは開始から90分後です。</p>
-            <div class="course-total" id="courseTotal" aria-live="polite"></div>
-        </div></div>
       </fieldset>
 
       <fieldset>
