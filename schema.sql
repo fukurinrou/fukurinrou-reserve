@@ -20,3 +20,11 @@ CREATE TABLE IF NOT EXISTS course_reservation_availability (
   is_open INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS course_full_sessions (
+  reservation_date TEXT NOT NULL,
+  service TEXT NOT NULL CHECK(service IN ('lunch','dinner')),
+  is_full INTEGER NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(reservation_date, service)
+);

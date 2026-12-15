@@ -1,7 +1,7 @@
 // 2026-10-23 23:15 変更済み
 import { syncCourseToCalendar } from "./calendar.js";
 
-const headers = { "content-type": "application/json; charset=utf-8" };
+const headers = { "content-type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 
 const defaultCourseSettings = {
   introText:
@@ -68,7 +68,7 @@ async function getSeatRemaining(env, date, time) {
   const row = await env.DB.prepare(OCCUPANCY + " SELECT * FROM occupied").bind(date, time, time).first();
   return seatRemaining(row || {});
 }
-const INSERT_WITH_SEAT = OCCUPANCY + `,
+const insertWithSeat = (column) => OCCUPANCY + `,
 chosen AS (
  SELECT CASE
    WHEN ?='特になし' THEN CASE
@@ -84,10 +84,14 @@ INSERT INTO course_reservations
 (public_ref,reservation_type,customer_name,customer_email,customer_phone,people,reservation_date,reservation_time,seat_preference,course_name,drink_plan,per_person_amount,total_amount,course_dishes,notes,status)
 SELECT ?,?,?,?,?,?,?,?,chosen.seat,?,?,?,?,?,?,'new'
 FROM occupied CROSS JOIN chosen
-WHERE (chosen.seat='円卓席' AND round_used<2)
+WHERE NOT EXISTS (
+  SELECT 1 FROM course_reservation_availability WHERE ${column}=? AND is_open=0
+) AND NOT EXISTS (
+  SELECT 1 FROM course_full_sessions WHERE reservation_date=? AND service=? AND is_full=1
+) AND ((chosen.seat='円卓席' AND round_used<2)
    OR (chosen.seat='畳席' AND tatami_used<4)
    OR (chosen.seat='長い卓' AND long_used+?<=12)
-   OR (chosen.seat='団体相談' AND active_count=0)`;
+   OR (chosen.seat='団体相談' AND active_count=0))`;
 
 function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -131,20 +135,43 @@ async function getCourseSettings(env) {
   }
 }
 
+// Only cache the schema, never the booking status. The admin Worker shares this D1 database.
+const columnsByDatabase = new WeakMap();
 async function availabilityColumn(env) {
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS course_reservation_availability (date TEXT PRIMARY KEY,is_open INTEGER NOT NULL DEFAULT 1,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-  const columns = await env.DB.prepare("PRAGMA table_info(course_reservation_availability)").all();
-  return columns.results.some(row => row.name === "date") ? "date" : "reservation_date";
+  const db = env.DB;
+  if (columnsByDatabase.has(db)) return columnsByDatabase.get(db);
+  await db.prepare("CREATE TABLE IF NOT EXISTS course_reservation_availability (date TEXT PRIMARY KEY,is_open INTEGER NOT NULL DEFAULT 1,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  const columns = await db.prepare("PRAGMA table_info(course_reservation_availability)").all();
+  const column = columns.results.some(row => row.name === "date") ? "date" : "reservation_date";
+  await db.prepare(`CREATE TABLE IF NOT EXISTS course_full_sessions (
+    reservation_date TEXT NOT NULL, service TEXT NOT NULL CHECK(service IN ('lunch','dinner')),
+    is_full INTEGER NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(reservation_date,service))`).run();
+  // Reopening keeps a row with is_full=0, so a cold start never undoes a staff change.
+  await db.prepare(`INSERT OR IGNORE INTO course_full_sessions (reservation_date,service,is_full)
+    VALUES ('2026-12-18','dinner',1),('2026-12-27','dinner',1)`).run();
+  columnsByDatabase.set(db, column);
+  return column;
 }
-async function isDateAvailable(env,date) {
-  const column=await availabilityColumn(env);
-  const row=await env.DB.prepare(`SELECT is_open FROM course_reservation_availability WHERE ${column}=? LIMIT 1`).bind(date).first();
-  return !row || Number(row.is_open)!==0;
+function serviceAt(time) {
+  return time < "17:30" ? "lunch" : "dinner";
 }
-async function getClosedDates(env) {
-  const column=await availabilityColumn(env);
-  const result=await env.DB.prepare(`SELECT ${column} AS date FROM course_reservation_availability WHERE is_open=0 ORDER BY ${column} ASC LIMIT 500`).all();
-  return result.results.map(row=>row.date).filter(date=>typeof date==="string");
+async function bookingBlock(env, column, date, time) {
+  const row = await env.DB.prepare(`
+    SELECT 'closed' AS reason FROM course_reservation_availability WHERE ${column}=? AND is_open=0
+    UNION ALL
+    SELECT 'full' AS reason FROM course_full_sessions WHERE reservation_date=? AND service=? AND is_full=1
+    LIMIT 1`).bind(date,date,serviceAt(time)).first();
+  return row?.reason || null;
+}
+async function availability(env) {
+  const column = await availabilityColumn(env);
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0,10);
+  const closed = await env.DB.prepare(`SELECT ${column} AS date FROM course_reservation_availability
+    WHERE is_open=0 AND ${column}>=? ORDER BY ${column}`).bind(today).all();
+  const full = await env.DB.prepare(`SELECT reservation_date AS date,service FROM course_full_sessions
+    WHERE is_full=1 AND reservation_date>=? ORDER BY reservation_date,service`).bind(today).all();
+  return { closedDates: closed.results.map(row => row.date), fullSessions: full.results };
 }
 
 function yen(amount) {
@@ -163,9 +190,10 @@ function calculatePrice(settings, course, people, drinkId) {
     : drinkId === "softdrink"
       ? "ソフトドリンク飲み放題"
       : "希望しない";
-  const total = courseAmount + drinkAmount;
+  const discount = Math.min(courseAmount, people * 200);
+  const total = courseAmount - discount + drinkAmount;
   return {
-    total,
+    total, discount, courseAmount, drinkAmount,
     perPerson: Math.round(total / people),
     drinkLabel,
   };
@@ -180,13 +208,15 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/api/availability") {
-      return reply({ closedDates: await getClosedDates(env) });
+      return reply(await availability(env));
     }
 
     if (request.method === "GET" && url.pathname === "/api/seat-availability") {
       const date = url.searchParams.get("date") || "";
       const time = url.searchParams.get("time") || "";
       if (!validDate(date) || !validTime(time)) return reply({ error: "日時を選択してください。" }, 400);
+      const blocked = await bookingBlock(env, await availabilityColumn(env), date, time);
+      if (blocked) return reply({ blocked, remaining: { round: 0, tatami: 0, long: 0, group: false } });
       const remaining = await getSeatRemaining(env, date, time);
       return new Response(JSON.stringify({ remaining }), {
         headers: { ...headers, "Cache-Control": "no-store, max-age=0" },
@@ -219,7 +249,13 @@ export default {
         return reply({ error: "必須項目を確認してください。" }, 400);
       }
 
-      if (!(await isDateAvailable(env, date))) {
+      const column = await availabilityColumn(env);
+      const blocked = await bookingBlock(env, column, date, time);
+      if (blocked === "full") {
+        const service = serviceAt(time) === "dinner" ? "夜" : "昼";
+        return reply({ error: `この日の${service}は満席です。別の日時をお選びください。` }, 409);
+      }
+      if (blocked === "closed") {
         return reply({ error: "選択された日は、現在ご予約を受け付けておりません。別の日をお選びください。" }, 400);
       }
 
@@ -254,9 +290,12 @@ export default {
         return reply({ error: "人数に合う席を選び直してください。13名様以上は団体相談をお選びください。" }, 400);
       }
       const price = selectedCourse ? calculatePrice(settings, selectedCourse, people, drinkId) : null;
+      if (price && payload.quotedTotal !== undefined && payload.quotedTotal !== price.total) {
+        return reply({ error: "コース料金が変更されました。ページを再読み込みして金額をご確認ください。" }, 409);
+      }
       const publicRef = reference();
       // 判定と保存を1つのSQL文にし、同時申込みでも最後の枠を重複販売しない。
-      const created = await env.DB.prepare(INSERT_WITH_SEAT)
+      const created = await env.DB.prepare(insertWithSeat(column))
         .bind(
           date, time, time,
           requestedSeat, people, people, requestedSeat,
@@ -267,7 +306,7 @@ export default {
           price ? yen(price.total) : clean(payload.reservation_amount, 80),
           selectedCourse ? selectedCourse.dishes.join(" / ") : clean(payload.course_dishes, 2000),
           clean(payload.note, 1000),
-          people,
+          date, date, serviceAt(time), people,
         )
         .run();
       if (!created.meta?.changes) {
@@ -276,7 +315,7 @@ export default {
       const reservationId = Number(created.meta.last_row_id);
       const row = await env.DB.prepare("SELECT * FROM course_reservations WHERE id=?").bind(reservationId).first();
       const calendar = row ? await syncCourseToCalendar(env,row) : {state:"error"};
-      return reply({ ok:true,publicRef,calendarSynced:calendar.state==="synced" },201);
+      return reply({ ok:true,publicRef,price,calendarSynced:calendar.state==="synced" },201);
     }
 
     if (request.method === "POST" && url.pathname === "/api/cancellations") {
