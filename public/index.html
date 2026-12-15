@@ -114,6 +114,10 @@ footer a{color:var(--p)}
 }
 fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
 .course-offer{margin:12px 0 0;border-left:4px solid var(--r);border-radius:3px;background:#fff3dd;padding:10px 14px;color:#762519;font-size:.94rem}
+.offer-clock{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:5px 0;font-size:.85rem;font-weight:700}
+#offerTimer{font:700 clamp(16px,4.5vw,20px)/1.6 Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff;background:#912b1d;padding:2px 10px;border-radius:5px;white-space:nowrap}
+.regular-price{display:block;font-size:1.55rem;text-align:center;color:#28211b}
+#offerLast{font-weight:700}
 .course-offer b{display:inline-block;font-size:1.12rem}
 .course-offer small{display:block;color:#624d38}
 #typeGroup input{accent-color:var(--r)}
@@ -210,7 +214,11 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
           <label><input type="radio" name="rtype" value="course" checked> コース料理</label>
           <label><input type="radio" name="rtype" value="seat"> お席のみ</label>
         </div>
-        <p class="course-offer">コースのネット予約で <b>お一人様200円引き</b>
+        <p class="course-offer" hidden>
+          <strong>12月31日までのご来店限定</strong><br>
+          コースのネット予約で <b>お一人様200円引き</b>
+          <span class="offer-clock">年末まであと <span role="timer" id="offerTimer"></span></span>
+          <small id="offerLast"></small>
           <small>家族コースも対象です。お席のみのご予約・飲み放題の追加料金は割引対象外です。</small>
         </p>
         <div id="courseOffers" role="group" aria-label="コースを選ぶ"></div>
@@ -412,6 +420,36 @@ let closedDates = new Set();
 let fullSessions = new Map();
 let availabilityRequest = 0;
 const COURSE_DISCOUNT = 200;
+const offerEnd = Date.parse('2027-01-01T00:00:00+09:00');
+const offerBanner = document.querySelector('.course-offer');
+let offerTimerId;
+function offerActive(){
+  return Date.now() < offerEnd && (!dateInput.value || dateInput.value <= '2026-12-31');
+}
+function updateCountdown(){
+  clearTimeout(offerTimerId);
+  const ms = offerEnd - Date.now();
+  if(ms <= 0){
+    syncReservationAmount();
+    return;
+  }
+  const seconds = Math.ceil(ms / 1000);
+  const two = n => String(Math.floor(n)).padStart(2,'0');
+  document.getElementById('offerTimer').textContent = Math.floor(seconds / 86400) + '日 ' +
+    two(seconds / 3600 % 24) + '時間 ' + two(seconds / 60 % 60) + '分 ' + two(seconds % 60) + '秒';
+  offerTimerId = setTimeout(updateCountdown, (ms - 1) % 1000 + 1);
+}
+function showLastOfferDay(){
+  let day = 31;
+  for(; day > 0; day--){
+    const date = '2026-12-' + String(day).padStart(2,'0');
+    if(!closedDates.has(date) && !isFull(date, 'dinner')) break;
+  }
+  const end = day && Date.parse('2026-12-' + String(day).padStart(2,'0') + 'T19:00:00+09:00');
+  document.getElementById('offerLast').textContent = day === 31 ? '' : Date.now() > end
+    ? '年内のコース予約受付は終了しました。'
+    : '年内のコース予約は12月' + day + '日ご来店分まで（満席になり次第終了）';
+}
 function escapeHtml(value){ return String(value).replace(/[&<>"']/g, function(char){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]); }); }
 function buildCourseDetails(settings){
   return settings.courses.reduce(function(result, course){
@@ -481,7 +519,7 @@ function syncDecemberNotice(){
 }
 function priceFor(detail, people){
   const courseAmount = detail.priceType === 'fixed' ? detail.baseAmount : detail.baseAmount * people;
-  const discount = Math.min(courseAmount, people * COURSE_DISCOUNT);
+  const discount = offerActive() ? Math.min(courseAmount, people * COURSE_DISCOUNT) : 0;
   return {courseAmount, discount, net: courseAmount - discount};
 }
 function listingPrice(detail){
@@ -492,6 +530,7 @@ function listingPrice(detail){
 }
 function dealMarkup(price){
   const regular = price.courseAmount.toLocaleString('ja-JP');
+  if(!price.discount) return '<b class="regular-price">' + regular + '円</b>';
   const net = price.net.toLocaleString('ja-JP');
   return '<span class="deal-line' + (regular.length > 6 ? ' large' : '') + '">' +
     '<del aria-label="通常価格 ' + regular + '円">' + regular + '<small>円</small></del>' +
@@ -525,7 +564,7 @@ function syncCourseOffers(){
     button.setAttribute('aria-pressed', String(courseSelect.value === button.value));
     button.querySelector('small').textContent = unit;
     button.querySelector('.offer-price').innerHTML = outside ? '' : dealMarkup(price);
-    button.setAttribute('aria-label',button.value + ' ' + unit + (outside ? '' :
+    button.setAttribute('aria-label',button.value + ' ' + unit + (outside ? '' : !price.discount ? ' ' + price.net + '円' :
       ' 通常価格' + price.courseAmount + '円、ネット予約価格' + price.net + '円'));
   }
 }
@@ -541,11 +580,14 @@ function getReservationAmount(){
   return { ...price, drinkAmount, total, drinkLabel: drink.label, perPerson: Math.round(total / people) };
 }
 function amountSummary(price, people){
-  return 'コース料金 ' + formatYen(price.courseAmount) + ' ／ 予約割引 −' + formatYen(price.discount) +
-    '（' + people + '名様分）' + (price.drinkAmount ? ' ／ 飲み放題 ＋' + formatYen(price.drinkAmount) : '') +
-    ' ／ 割引後合計 ' + formatYen(price.total) + '（お一人様 約' + formatYen(price.perPerson) + '）';
+  return 'コース料金 ' + formatYen(price.courseAmount) + (price.discount ? ' ／ 予約割引 −' + formatYen(price.discount) +
+    '（' + people + '名様分）' : '') + (price.drinkAmount ? ' ／ 飲み放題 ＋' + formatYen(price.drinkAmount) : '') +
+    (' ／ ' + (price.discount ? '割引後合計 ' : '合計 ')) + formatYen(price.total) + '（お一人様 約' + formatYen(price.perPerson) + '）';
 }
 function syncReservationAmount(){
+  const active = offerActive();
+  offerBanner.hidden = !active;
+  document.querySelector('label[for="f_course"]').textContent = active ? 'ご希望のコース（割引後の料金）' : 'ご希望のコース';
   syncCourseOffers();
   for(const option of courseSelect.options){
     const detail = courseDetails[option.value];
@@ -556,7 +598,7 @@ function syncReservationAmount(){
   }
   const detail = courseDetails[courseSelect.value];
   if(!detail){
-    courseTotal.innerHTML = '<strong>料金はご相談ください</strong>コースが決まり次第、割引後の金額をご案内します。';
+    courseTotal.innerHTML = '<strong>料金はご相談ください</strong>コースが決まり次第、金額をご案内します。';
     return;
   }
   const amount = getReservationAmount();
@@ -573,9 +615,9 @@ function syncReservationAmount(){
   const units = amount.discount === COURSE_DISCOUNT * people ? '200円 × ' + people + '名様' : people + '名様分';
   courseTotal.innerHTML =
     '<div class="amount-line"><span>コース通常料金</span><b>' + formatYen(amount.courseAmount) + '</b></div>' +
-    '<div class="amount-line saving"><span>予約割引（' + units + '）</span><b>−' + formatYen(amount.discount) + '</b></div>' +
+    (amount.discount ? '<div class="amount-line saving"><span>予約割引（' + units + '）</span><b>−' + formatYen(amount.discount) + '</b></div>' : '') +
     (amount.drinkAmount ? '<div class="amount-line"><span>飲み放題</span><b>＋' + formatYen(amount.drinkAmount) + '</b></div>' : '') +
-    '<div class="amount-line due"><span>割引後合計</span><b>' + formatYen(amount.total) + '</b></div>' +
+    '<div class="amount-line due"><span>' + (amount.discount ? '割引後合計' : '合計') + '</span><b>' + formatYen(amount.total) + '</b></div>' +
     '<div class="amount-line"><span>お一人様</span><b>' + (amount.total % people ? '約' : '') + formatYen(amount.perPerson) + '</b></div>';
 }
 function localDateString(date){
@@ -608,6 +650,7 @@ function applyAvailability(dates, sessions){
   if(upcoming.length) lines.push('終日受付停止　' + upcoming.map(label).join('、'));
   note.textContent = lines.join('\n');
   note.hidden = !lines.length;
+  showLastOfferDay();
   syncReservationTimes();
 }
 function loadAvailability(){
@@ -701,7 +744,9 @@ courseSelect.addEventListener('change', syncCourseFields);
 drinkSelect.addEventListener('change', syncReservationAmount);
 peopleInput.addEventListener('input', function(){ syncReservationAmount(); refreshSeatAvailability(); });
 timeSelect.addEventListener('change', refreshSeatAvailability);
+dateInput.addEventListener('input', syncReservationAmount);
 dateInput.addEventListener('change', function(){
+  syncReservationAmount();
   syncDecemberNotice();
   syncReservationTimes();
 });
@@ -778,6 +823,8 @@ makeCourseOffers();
 syncCourseFields();
 syncDecemberNotice();
 syncSeatCards();
+updateCountdown();
+window.addEventListener('pageshow', updateCountdown);
 window.addEventListener('focus', loadAvailability);
 fetch('/api/course-settings')
   .then(function(response){ return response.ok ? response.json() : null; })

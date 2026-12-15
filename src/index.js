@@ -178,7 +178,7 @@ function yen(amount) {
   return `￥${Number(amount).toLocaleString("ja-JP")}`;
 }
 
-function calculatePrice(settings, course, people, drinkId) {
+function calculatePrice(settings, course, people, drinkId, visitDate) {
   const courseAmount = course.priceType === "fixed" ? course.amount : course.amount * people;
   const drinkAmount = drinkId === "alcohol"
     ? (course.priceType === "fixed" ? settings.familyAlcoholAmount : settings.regularAlcoholAmount) * people
@@ -190,7 +190,7 @@ function calculatePrice(settings, course, people, drinkId) {
     : drinkId === "softdrink"
       ? "ソフトドリンク飲み放題"
       : "希望しない";
-  const discount = Math.min(courseAmount, people * 200);
+  const discount = visitDate <= "2026-12-31" ? Math.min(courseAmount, people * 200) : 0;
   const total = courseAmount - discount + drinkAmount;
   return {
     total, discount, courseAmount, drinkAmount,
@@ -289,7 +289,7 @@ export default {
           (people <= 12 && requestedSeat === "団体相談")) {
         return reply({ error: "人数に合う席を選び直してください。13名様以上は団体相談をお選びください。" }, 400);
       }
-      const price = selectedCourse ? calculatePrice(settings, selectedCourse, people, drinkId) : null;
+      const price = selectedCourse ? calculatePrice(settings, selectedCourse, people, drinkId, date) : null;
       if (price && payload.quotedTotal !== undefined && payload.quotedTotal !== price.total) {
         return reply({ error: "コース料金が変更されました。ページを再読み込みして金額をご確認ください。" }, 409);
       }

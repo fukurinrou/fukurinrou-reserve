@@ -77,3 +77,18 @@ test("price is calculated from course settings and drinks server-side and saved 
   assert.equal((await (await book({date:"2026-12-21"})).json()).price,null);
   assert.equal((await (await book({date:"2026-12-22",rtype:"コース料理",course:"まだ決めていない・相談したい"})).json()).price,null);
 });
+
+test("discount follows the visit date, including New Year bookings made in December", async t => {
+  const {book, db} = fixture(t);
+  await book({date:"2026-12-18"});
+  db.exec("UPDATE course_reservation_availability SET is_open=1 WHERE reservation_date='2026-12-31'");
+  const course = {rtype:"コース料理",course:"福林コース"};
+  const dec = await book({...course,date:"2026-12-31",quotedTotal:5600});
+  assert.equal((await dec.json()).price.discount,400);
+  const january = {...course,date:"2027-01-04"};
+  assert.equal((await book({...january,quotedTotal:5600})).status,409);
+  const result = await book({...january,quotedTotal:6000});
+  assert.equal((await result.json()).price.discount,0);
+  const family = await book({...january,course:"家族コース",people:4,drink_id:"softdrink"});
+  assert.equal((await family.json()).price.total,7800);
+});
