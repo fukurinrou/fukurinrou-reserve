@@ -121,26 +121,7 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
 .course-offer b{display:inline-block;font-size:1.12rem}
 .course-offer small{display:block;color:#624d38}
 #typeGroup input{accent-color:var(--r)}
-#courseOffers:not([hidden]){
-  margin-top:12px;display:grid;gap:10px;
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,244px),1fr))
-}
-.offer-choice{
-  display:block;min-width:0;width:100%;padding:12px 14px 14px;background:#fff;
-  color:#261e19;font:inherit;text-align:left;border-radius:8px;border:1px solid #d9cbb6;cursor:pointer
-}
-.offer-choice[aria-pressed=true]{border-color:#982e1a;box-shadow:inset 0 0 0 1px #982e1a;background:#fffaf2}
-.offer-choice:focus-visible{outline:3px solid #176475;outline-offset:2px}
-.offer-choice:disabled{cursor:default;background:#f7f4ee;color:#685f55}
-.offer-choice:disabled .deal-line{display:none}
-.offer-title{display:flex;align-items:center;gap:7px;line-height:1.45;flex-wrap:wrap}
-.offer-title::before{content:"";width:15px;height:15px;border:1px solid #ab9984;border-radius:50%;background:white;flex:none}
-.offer-choice[aria-pressed=true] .offer-title::before{border-color:#982e1a;background:#982e1a;box-shadow:inset 0 0 0 3px white}
-.offer-title b{overflow-wrap:anywhere;font-size:1rem}
-.offer-title small{margin-left:auto;color:#594e44;font-size:.78rem}
-.offer-title em{font-weight:700;color:#982e1a;font-size:.74rem;font-style:normal}
-.offer-choice[aria-pressed=false] .offer-title em{display:none}
-.offer-price,.course-guide .price{container-type:inline-size;display:block}
+.course-guide .price{container-type:inline-size;display:block}
 .deal-line{
   display:flex;justify-content:center;align-items:flex-end;gap:.48em;line-height:1;
   font-family:Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
@@ -162,13 +143,6 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
 .course-guide .price:empty{display:none}
 .deal-unit{display:block;color:#594e44;text-align:center;line-height:1.3;font-size:.83rem}
 .course-total .amount-line.due b{color:#c31321;font-size:1.34em;line-height:1.2}
-@media(max-width:600px){
-  #courseOffers:not([hidden]){gap:8px}
-  .offer-choice{padding:9px 12px 11px}
-  .offer-title b{font-size:.94rem}
-  .offer-title{gap:5px}
-  .offer-title small{font-size:.76rem}
-}
 .amount-line{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
 .amount-line b{white-space:nowrap}
 .amount-line.saving{color:var(--r);font-weight:700}
@@ -218,7 +192,6 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
 
       <fieldset id="courseFields">
         <legend>コース内容</legend>
-        <div id="courseOffers" role="group" aria-label="コースを選ぶ"></div>
         <div class="row single"><div class="choice-emphasis">
             <label for="f_course">ご希望のコース（割引後の料金）</label>
             <select name="course" id="f_course">
@@ -384,7 +357,6 @@ const typeGroup = document.getElementById('typeGroup');
 const courseFields = document.getElementById('courseFields');
 const courseSelect = document.getElementById('f_course');
 const courseGuide = document.getElementById('courseGuide');
-const courseOffers = document.getElementById('courseOffers');
 const drinkSelect = document.getElementById('f_drink');
 const courseTotal = document.getElementById('courseTotal');
 const peopleInput = document.getElementById('f_people');
@@ -495,7 +467,6 @@ function applyCourseSettings(settings){
   document.getElementById('courseNote').textContent = settings.courseNotice || defaultCourseSettings.courseNotice;
   document.getElementById('decemberNoticeText').textContent = settings.decemberNotice || defaultCourseSettings.decemberNotice;
   rebuildCourseOptions();
-  makeCourseOffers();
   syncCourseFields();
 }
 courseDetails = buildCourseDetails(defaultCourseSettings);
@@ -537,37 +508,6 @@ function dealMarkup(price){
     '<span class="deal-arrow" aria-hidden="true"></span>' +
     '<b class="deal-new"><span>ネット予約価格</span>' + net + '<small>円</small></b></span>';
 }
-function makeCourseOffers(){
-  courseOffers.replaceChildren();
-  for(const name of Object.keys(courseDetails)){
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'offer-choice';
-    button.value = name;
-    button.innerHTML = '<span class="offer-title"><b></b><em>選択中</em><small></small></span><span class="offer-price"></span>';
-    button.querySelector('b').textContent = name;
-    button.addEventListener('click', function(){
-      courseSelect.value = name;
-      syncCourseFields();
-    });
-    courseOffers.appendChild(button);
-  }
-}
-function syncCourseOffers(){
-  const entered = Number(peopleInput.value);
-  for(const button of courseOffers.children){
-    const detail = courseDetails[button.value];
-    const price = listingPrice(detail);
-    const outside = Number.isInteger(entered) && entered > 0 && (entered < detail.minPeople || entered > detail.maxPeople);
-    const unit = outside ? detail.minPeople + '〜' + detail.maxPeople + '名様限定' : price.unit;
-    button.disabled = outside;
-    button.setAttribute('aria-pressed', String(courseSelect.value === button.value));
-    button.querySelector('small').textContent = unit;
-    button.querySelector('.offer-price').innerHTML = outside ? '' : dealMarkup(price);
-    button.setAttribute('aria-label',button.value + ' ' + unit + (outside ? '' : !price.discount ? ' ' + price.net + '円' :
-      ' 通常価格' + price.courseAmount + '円、ネット予約価格' + price.net + '円'));
-  }
-}
 function getReservationAmount(){
   const detail = courseDetails[courseSelect.value];
   if(!detail) return null;
@@ -588,7 +528,6 @@ function syncReservationAmount(){
   const active = offerActive();
   offerBanner.hidden = !active;
   document.querySelector('label[for="f_course"]').textContent = active ? 'ご希望のコース（割引後の料金）' : 'ご希望のコース';
-  syncCourseOffers();
   for(const option of courseSelect.options){
     const detail = courseDetails[option.value];
     if(detail){
@@ -722,7 +661,6 @@ function syncCourseGuide(){
 function syncCourseFields(){
   const val = document.querySelector('input[name="rtype"]:checked').value;
   courseFields.classList.toggle('show', val === 'course');
-  courseOffers.hidden = val !== 'course';
   if(val === 'course'){
     const detail = courseDetails[courseSelect.value];
     const minimum = detail ? detail.minPeople : 1;
@@ -819,7 +757,6 @@ function refreshSeatAvailability(){
     .catch(function(){ if(token === seatRequestId){ seatAvailability.textContent = '残席を確認できませんでした。再読み込みしてお試しください。'; seatInputs.forEach(function(input){ input.disabled = true; }); } });
 }
 seatInputs.forEach(function(input){ input.addEventListener('change', syncSeatCards); });
-makeCourseOffers();
 syncCourseFields();
 syncDecemberNotice();
 syncSeatCards();
