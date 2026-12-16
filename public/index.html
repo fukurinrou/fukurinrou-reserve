@@ -466,7 +466,7 @@ function showLastOfferDay(){
   const last = document.getElementById('offerLast');
   const message = Date.now() > end
     ? '年内のコース予約受付は終了しました。'
-    : day === 31 ? '' : '年内のコース予約は12月' + day + '日ご来店分まで（満席になり次第終了）';
+    : day === 31 ? '' : '年内のコースのネット予約は12月' + day + '日ご来店分まで（満席になり次第終了）';
   if(last.textContent !== message) last.textContent = message;
 }
 function escapeHtml(value){ return String(value).replace(/[&<>"']/g, function(char){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]); }); }
@@ -507,7 +507,8 @@ function applyCourseSettings(settings){
   courseDetails = buildCourseDetails(settings);
   drinkPlans = buildDrinkPlans(settings);
   document.getElementById('introText').textContent = settings.introText || defaultCourseSettings.introText;
-  document.getElementById('courseNote').textContent = settings.courseNotice || defaultCourseSettings.courseNotice;
+  document.getElementById('courseNote').textContent = (settings.courseNotice || defaultCourseSettings.courseNotice)
+    .replace('コース料理のご予約は午後の時間帯をお選びください。','コース料理のご予約は17:30〜20:00です。');
   document.getElementById('decemberNoticeText').textContent = settings.decemberNotice || defaultCourseSettings.decemberNotice;
   rebuildCourseOptions();
   syncCourseFields();
@@ -615,8 +616,8 @@ function syncReservationAmount(){
     '<div class="amount-line"><span>コース通常料金</span><b>' + formatYen(amount.courseAmount) + '</b></div>' +
     (amount.discount ? '<div class="amount-line saving"><span>予約割引（' + units + '）</span><b>−' + formatYen(amount.discount) + '</b></div>' : '') +
     (amount.drinkAmount ? '<div class="amount-line"><span>飲み放題</span><b>＋' + formatYen(amount.drinkAmount) + '</b></div>' : '') +
-    '<div class="amount-line due"><span>' + (amount.discount ? '割引後合計' : '合計') + '</span><b>' + formatYen(amount.total) + '</b></div>' +
-    '<div class="amount-line"><span>お一人様</span><b>' + (amount.total % people ? '約' : '') + formatYen(amount.perPerson) + '</b></div>';
+    '<div class="amount-line"><span>お一人様</span><b>' + (amount.total % people ? '約' : '') + formatYen(amount.perPerson) + '</b></div>' +
+    '<div class="amount-line due"><span>' + (amount.discount ? '割引後合計' : '合計') + '</span><b>' + formatYen(amount.total) + '</b></div>';
 }
 function localDateString(date){
   return new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit'}).format(date);
@@ -637,6 +638,11 @@ function applyAvailability(dates, sessions){
     if(!fullSessions.has(date)) fullSessions.set(date, new Set());
     fullSessions.get(date).add(service);
   }
+  renderScheduleNotice();
+  showLastOfferDay();
+  syncReservationTimes();
+}
+function renderScheduleNotice(){
   const today = localDateString(new Date());
   const upcoming = Array.from(closedDates).filter(date => date >= today).sort();
   const fullDates = Array.from(fullSessions.keys()).filter(date => date >= today && !closedDates.has(date)).sort();
@@ -645,11 +651,13 @@ function applyAvailability(dates, sessions){
   const label = date => formatter.format(new Date(date + 'T00:00:00+09:00'));
   const lines = [];
   if(fullDates.length) lines.push('満席　' + fullDates.map(date => label(date) + (fullSessions.get(date).size === 2 ? '終日' : isFull(date,'dinner') ? '夜' : '昼')).join('、'));
-  if(upcoming.length) lines.push('終日受付停止　' + upcoming.map(label).join('、'));
+  if(upcoming.length) lines.push('ネット予約の終日受付停止　' + upcoming.map(label).join('、'));
+  if(today < '2027-01-04'){
+    if(upcoming.includes('2026-12-30')) lines.push('12月30日（水）は営業日ですが、ネット予約の受付を停止しています。');
+    lines.push('年末年始の休業は12月31日（木）から1月3日（日）の昼までです。1月3日（日）は17:30から営業します。');
+  }
   note.textContent = lines.join('\n');
   note.hidden = !lines.length;
-  showLastOfferDay();
-  syncReservationTimes();
 }
 function loadAvailability(){
   const token = ++availabilityRequest;
@@ -697,7 +705,9 @@ function syncReservationTimes(){
   });
   const noTimes = timeSelect.options.length === 1;
   let notice = '';
-  if(closed) notice = 'この日は終日、予約受付を停止しています。別の日をお選びください。';
+  if(closed) notice = dateInput.value === '2026-12-30'
+    ? '12月30日は営業日ですが、ネット予約は終日受付停止です。'
+    : 'この日は終日、ネット予約の受付を停止しています。';
   else if(lunchFull || dinnerFull){
     notice = (lunchFull && dinnerFull ? '終日' : dinnerFull ? '夜（17:30〜）' : '昼') + 'は満席です。';
     if(noTimes) notice += '別の日をお選びください。';
@@ -833,6 +843,7 @@ syncDecemberNotice();
 syncSeatCards();
 updateCountdown();
 window.addEventListener('pageshow', function(){
+  renderScheduleNotice();
   updateCountdown();
   syncCourseFields();
   syncDecemberNotice();
@@ -840,9 +851,13 @@ window.addEventListener('pageshow', function(){
 setInterval(function(){
   if(document.hidden || sending) return;
   const today = localDateString(new Date());
+  if(dateInput.min !== today) renderScheduleNotice();
   if(dateInput.min !== today || dateInput.value === today) syncReservationTimes();
 }, 60000);
 window.addEventListener('focus', loadAvailability);
+document.addEventListener('visibilitychange', function(){
+  if(!document.hidden) renderScheduleNotice();
+});
 fetch('/api/course-settings')
   .then(function(response){ return response.ok ? response.json() : null; })
   .then(function(payload){ if(payload && payload.settings) applyCourseSettings(payload.settings); })
