@@ -336,9 +336,10 @@ export default {
       const row = matches.results[0];
       if (!row) return reply({ error: "一致する予約が見つかりませんでした。" }, 404);
 
-      await env.DB.prepare("UPDATE course_reservations SET status='cancelled', cancelled_at=CURRENT_TIMESTAMP WHERE id=?")
+      const result = await env.DB.prepare("UPDATE course_reservations SET status='cancelled', cancelled_at=CURRENT_TIMESTAMP WHERE id=? AND status NOT IN ('cancelled','complete') AND trashed_at IS NULL")
         .bind(row.id)
         .run();
+      if (!result.meta.changes) return reply({error:"予約状況が変更されました。店舗にご確認ください。"}, 409);
       const calendar = await syncCourseToCalendar(env,{...row,status:"cancelled"});
       return reply({ ok:true,publicRef:row.public_ref,calendarSynced:calendar.state==="cancelled" });
     }

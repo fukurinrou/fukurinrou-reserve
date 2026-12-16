@@ -92,3 +92,24 @@ test("discount follows the visit date, including New Year bookings made in Decem
   const family = await book({...january,course:"家族コース",people:4,drink_id:"softdrink"});
   assert.equal((await family.json()).price.total,7800);
 });
+
+test("a cancellation cannot overwrite a reservation completed between lookup and update", async t => {
+  const {db, book, DB} = fixture(t);
+  const booking = await book({date:"2026-12-21"});
+  assert.equal(booking.status, 201);
+  const { publicRef } = await booking.json();
+  const cancel = database => worker.fetch(new Request("https://example.invalid/api/cancellations", {
+    method:"POST", body:JSON.stringify({name:"テスト",email:"test@example.invalid",tel:"000",publicRef})
+  }), { DB:database });
+  const racing = { prepare(sql) {
+    if (sql.startsWith("UPDATE course_reservations SET status='cancelled'")) {
+      db.exec("UPDATE course_reservations SET status='complete'");
+    }
+    return DB.prepare(sql);
+  }};
+  assert.equal((await cancel(racing)).status, 409);
+  assert.equal(db.prepare("SELECT status FROM course_reservations").get().status, "complete");
+  db.exec("UPDATE course_reservations SET status='new'");
+  assert.equal((await cancel(DB)).status, 200);
+  assert.equal((await cancel(DB)).status, 404);
+});

@@ -156,6 +156,44 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
   input[type=date]{min-height:46px;text-align:left}
   select{padding-inline:6px;text-overflow:ellipsis}
 }
+
+.formbox { max-width: 850px; margin: auto; border-radius: 10px; }
+#typeGroup { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+#typeGroup label { border: 1px solid var(--l); border-radius: 6px; padding: 10px 3px; justify-content: center; cursor: pointer; }
+#typeGroup label:has(:checked) { background: #fff3df; border-color: var(--r); color: var(--r); font-weight: 700; }
+#typeGroup input { margin: 0; width: 16px; height: 16px; }
+#seatPriceNote { margin: 12px 0 0; }
+.choice-emphasis { border: 1px solid var(--l); background: #fffaf1; border-radius: 8px; }
+.course-guide { background: transparent; padding: 0; border: 0; }
+.course-guide ol { columns: 2; column-gap: 32px; line-height: 1.9; }
+.course-guide li { break-inside: avoid; padding-right: 4px; }
+.course-guide summary, .seat-details summary { cursor: pointer; font-weight: 700; color: var(--r); padding-block: 10px; }
+.course-note { margin: 12px 0; }
+.course-total { margin: 16px 0 0; }
+#peopleHint { margin: 4px 0; color: #73291d; font-size: .88rem; }
+.formnote { color: #68594b; }
+.seat-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.seat-card img { height: auto; aspect-ratio: 4/3; }
+.submitrow .submit { width: 100%; font-size: 1.02rem; font-weight: 700; }
+.submitrow { gap: 8px; }
+:focus-visible { outline: 3px solid #186778; outline-offset: 2px; }
+@media (max-width:600px){
+  .bar .wrap { flex-wrap: wrap; gap: 6px; }
+  .navlinks { width: 100%; gap: 5px; }
+  .toplink { flex: 1 0 auto; padding: 9px 3px; text-align: center; }
+  .intro { padding: 18px 0; }
+  main { padding-top: 14px; }
+  .course-guide ol { columns: 1; }
+  .seat-grid { grid-template-columns: minmax(0,1fr); }
+  .seat-card { display: grid; grid-template-columns: 34% minmax(0,1fr); align-items: center; }
+  .seat-card img { min-height: 76px; height: 100%; }
+  .seat-card span { padding: 6px; }
+  .choice-emphasis { padding: 10px; }
+  #typeGroup label { font-size: .85rem; }
+  .course-guide .price { padding-inline: 3px; }
+  .deal-line { flex-wrap: wrap; }
+  .tel-cta .callbtn { width: 100%; text-align: center; }
+}
 </style></head>
 <body>
 
@@ -180,7 +218,7 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
 
 <main class="wrap">
   <div class="formbox">
-    <form id="reserveForm">
+    <form id="reserveForm" method="post">
 
       <fieldset>
         <legend>ご予約の種類</legend>
@@ -209,7 +247,7 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
           <small id="offerLast"></small>
           <small>家族コースも対象です。飲み放題の追加料金は割引対象外です。</small>
         </p>
-        <p class="course-note" id="courseNote">福林コース・招福コースは<strong>2名様から</strong>、家族コースは<strong>2〜4名様</strong>で承ります。コース料理のご予約は午後の時間帯をお選びください。</p>
+        <p class="course-note" id="courseNote">福林コース・招福コースは<strong>2名様から</strong>、家族コースは<strong>2〜4名様</strong>で承ります。コース料理のご予約は17:30〜20:00です。</p>
         <div class="row single"><div class="choice-emphasis">
             <label for="f_drink">飲み放題（お一人様）</label>
             <select name="drink" id="f_drink">
@@ -218,7 +256,7 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
               <option value="softdrink">ソフトドリンク飲み放題（お一人様＋500円）</option>
             </select>
             <p class="formnote">2時間飲み放題のラストオーダーは開始から90分後です。</p>
-            <div class="course-total" id="courseTotal" aria-live="polite"></div>
+
         </div></div>
       </fieldset>
 
@@ -246,9 +284,11 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
         <div class="row">
           <div>
             <label for="f_people">人数<span class="req">必須</span></label>
-            <input type="number" name="people" id="f_people" min="1" max="45" value="2" inputmode="numeric" required>
+            <input type="number" name="people" id="f_people" min="1" max="45" value="2" inputmode="numeric" aria-describedby="peopleHint" required>
+            <p id="peopleHint" role="status"></p>
           </div>
         </div>
+        <div class="course-total" id="courseTotal" aria-live="polite"></div>
       </fieldset>
 
       <fieldset>
@@ -275,6 +315,10 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
         <legend>お席を選ぶ</legend>
         <p class="seat-note">円卓２卓・畳席４卓は１組につき１枠、長い卓は合計12名までです。同じ時間帯の予約を差し引いた残数を表示します。席の配置は店舗で最終確認します。</p>
         <p class="seat-availability" id="seatAvailability" role="status" aria-live="polite">日時と人数を選ぶと残席を表示します。</p>
+        <label class="seat-none" id="seatAuto"><input type="radio" name="seat" value="特になし" checked> おまかせ（空いている席へご案内）</label>
+        <details id="seatDetails" class="seat-details">
+          <summary>写真からお席を選ぶ（任意）</summary>
+          <div class="seat-details-inner">
         <div class="seat-grid" id="seatGrid">
           <label class="seat-card">
             <input type="radio" name="seat" value="円卓席">
@@ -292,7 +336,8 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
             <span>長い卓（最大12名） <small data-remaining="long">日時を選択</small></span>
           </label>
         </div>
-        <label class="seat-none" id="seatAuto"><input type="radio" name="seat" value="特になし" checked> おまかせ（空いている席へご案内）</label>
+          </div>
+        </details>
         <label class="seat-none seat-group" id="seatGroup"><input type="radio" name="seat" value="団体相談" disabled> 13〜45名様の団体相談（席の配置は店舗からご案内）</label>
       </fieldset>
 
@@ -312,11 +357,11 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
       </div>
     </form>
 
-    <div class="confirm" id="confirmBox"></div>
+    <div class="confirm" id="confirmBox" role="status"></div>
   </div>
 
   <div class="tel-cta">
-    <div>お急ぎの場合はお電話でお願いします <b>092-481-1369</b>（受付時間 11:30〜14:00、17:30〜22:00）</div>
+    <div>お急ぎの場合はお電話でお願いします <b>092-481-1369</b>（月〜土 11:30〜14:00／毎日 17:30〜22:00、休業日を除く）</div>
     <a class="callbtn" href="tel:0924811369">電話で予約する</a>
   </div>
 </main>
@@ -364,7 +409,6 @@ const timeSelect = document.getElementById('f_time');
 const dateInput = document.getElementById('f_date');
 const dateAvailability = document.getElementById('dateAvailability');
 const decemberNotice = document.getElementById('decemberNotice');
-const seatGrid = document.getElementById('seatGrid');
 const seatInputs = document.querySelectorAll('input[name="seat"]');
 const seatAvailability = document.getElementById('seatAvailability');
 const seatGroup = document.getElementById('seatGroup');
@@ -374,7 +418,7 @@ let seatStockReady = false;
 let sending = false;
 const defaultCourseSettings = {
   introText: '博多駅から徒歩約10分。お席のみのご予約から、コース料理のご予約まで承ります。ご希望の内容をお選びのうえ、フォームよりお申し込みください。',
-  courseNotice: '福林コース・招福コースは2名様から、家族コースは2〜4名様で承ります。コース料理のご予約は午後の時間帯をお選びください。',
+  courseNotice: '福林コース・招福コースは2名様から、家族コースは2〜4名様で承ります。コース料理のご予約は17:30〜20:00です。',
   decemberNotice: '年末年始はご予約を承れない場合があります。その場合、080-3981-1369からお電話することがありますので、あらかじめご了承ください。',
   regularAlcoholAmount: 2000,
   familyAlcoholAmount: 2500,
@@ -405,6 +449,7 @@ function updateCountdown(){
     syncReservationAmount();
     return;
   }
+  showLastOfferDay();
   const seconds = Math.ceil(ms / 1000);
   const two = n => String(Math.floor(n)).padStart(2,'0');
   document.getElementById('offerTimer').textContent = Math.floor(seconds / 86400) + '日 ' +
@@ -418,9 +463,11 @@ function showLastOfferDay(){
     if(!closedDates.has(date) && !isFull(date, 'dinner')) break;
   }
   const end = day && Date.parse('2026-12-' + String(day).padStart(2,'0') + 'T19:00:00+09:00');
-  document.getElementById('offerLast').textContent = day === 31 ? '' : Date.now() > end
+  const last = document.getElementById('offerLast');
+  const message = Date.now() > end
     ? '年内のコース予約受付は終了しました。'
-    : '年内のコース予約は12月' + day + '日ご来店分まで（満席になり次第終了）';
+    : day === 31 ? '' : '年内のコース予約は12月' + day + '日ご来店分まで（満席になり次第終了）';
+  if(last.textContent !== message) last.textContent = message;
 }
 function escapeHtml(value){ return String(value).replace(/[&<>"']/g, function(char){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]); }); }
 function buildCourseDetails(settings){
@@ -521,12 +568,26 @@ function amountSummary(price, people){
     (' ／ ' + (price.discount ? '割引後合計 ' : '合計 ')) + formatYen(price.total) + '（お一人様 約' + formatYen(price.perPerson) + '）';
 }
 function syncReservationAmount(){
-  const active = offerActive();
+  const isCourse = document.querySelector('input[name="rtype"]:checked').value === 'course';
+  const active = isCourse && offerActive();
+  courseTotal.hidden = !isCourse;
+  const hint = document.getElementById('peopleHint');
+  hint.textContent = '';
+  peopleInput.setCustomValidity('');
+  if(!isCourse){
+    offerBanner.hidden = true;
+    return;
+  }
   offerBanner.hidden = !active;
   document.querySelector('label[for="f_course"]').textContent = active ? 'ご希望のコース（割引後の料金）' : 'ご希望のコース';
   for(const option of courseSelect.options){
     const detail = courseDetails[option.value];
     if(detail){
+      const entered = Number(peopleInput.value);
+      if(detail.priceType === 'fixed' && (!Number.isInteger(entered) || entered < detail.minPeople || entered > detail.maxPeople)){
+        option.textContent = option.value + '（' + detail.minPeople + '〜' + detail.maxPeople + '名様用）';
+        continue;
+      }
       const price = listingPrice(detail);
       option.textContent = option.value + '（' + price.shortUnit + ' ' + formatYen(price.net) + '）';
     }
@@ -543,7 +604,9 @@ function syncReservationAmount(){
     guidePrice.innerHTML = amount ? '<span class="deal-unit">' + price.unit + '</span>' + dealMarkup(price) : '';
   }
   if(!amount){
-    courseTotal.textContent = '人数を' + detail.minPeople + '〜' + detail.maxPeople + '名様で入力してください。';
+    hint.textContent = courseSelect.value + 'は' + detail.minPeople + '〜' + detail.maxPeople + '名様用です。人数またはコースを変更してください。';
+    peopleInput.setCustomValidity(hint.textContent);
+    courseTotal.hidden = true;
     return;
   }
   const people = Number(peopleInput.value);
@@ -605,6 +668,7 @@ function addReservationTimes(startHour, startMinute, endHour, endMinute, canAdd)
 }
 function syncReservationTimes(){
   const selectedTime = timeSelect.value;
+  dateInput.min = localDateString(new Date());
   timeSelect.innerHTML = '<option value="">選択してください</option>';
   const now = new Date();
   const earliest = new Date(now.getTime() + 60 * 60 * 1000);
@@ -614,6 +678,15 @@ function syncReservationTimes(){
   const closed = closedDates.has(dateInput.value);
   const lunchFull = isFull(dateInput.value,'lunch');
   const dinnerFull = isFull(dateInput.value,'dinner');
+  if (!dateInput.value || dateInput.value < dateInput.min) {
+    timeSelect.options[0].textContent = '日付を選択してください';
+    timeSelect.disabled = true;
+    dateInput.setCustomValidity('');
+    showDateAvailability(dateInput.value ? '本日以降の日付をお選びください。' : '');
+    document.getElementById('submitBtn').disabled = sending;
+    refreshSeatAvailability();
+    return;
+  }
   if (!closed && !lunchFull && !sunday && !courseBooking) addReservationTimes(13, 0, 13, 30, function(value){
     const requestedAt = dateInput.value ? new Date(dateInput.value + 'T' + value + ':00+09:00') : null;
     return !isToday || !requestedAt || requestedAt >= earliest;
@@ -650,8 +723,8 @@ function syncCourseGuide(){
   }
   courseGuide.innerHTML = '<h3>' + escapeHtml(courseSelect.value) + '</h3>' +
     '<p class="price"></p>' +
-    '<p>お料理内容</p><ol><li>' + detail.dishes.join('</li><li>') + '</li></ol>' +
-    '<p>飲み放題は下でお選びください。</p>';
+    '<details><summary>お料理を見る（全' + detail.dishes.length + '品）</summary><ol><li>' +
+    detail.dishes.join('</li><li>') + '</li></ol></details>';
   syncReservationAmount();
 }
 function syncCourseFields(){
@@ -664,8 +737,7 @@ function syncCourseFields(){
     const maximum = detail ? detail.maxPeople : 45;
     peopleInput.min = minimum;
     peopleInput.max = maximum;
-    if(Number(peopleInput.value) < minimum) peopleInput.value = minimum;
-    if(Number(peopleInput.value) > maximum) peopleInput.value = maximum;
+
   }else{
     peopleInput.min = 1;
     peopleInput.max = 45;
@@ -695,7 +767,7 @@ function updateSeatMode(){
   const groupInput = seatGroup.querySelector('input');
   seatGroup.classList.toggle('show', group);
   seatAuto.style.display = group ? 'none' : 'flex';
-  seatGrid.style.display = group ? 'none' : 'grid';
+  document.getElementById('seatDetails').hidden = group;
   groupInput.disabled = !group;
   if(group) groupInput.checked = true;
   else if(groupInput.checked) seatAuto.querySelector('input').checked = true;
@@ -731,11 +803,13 @@ function refreshSeatAvailability(){
   seatStockReady = false;
   updateSeatMode();
   if(!dateInput.value || !timeSelect.value || !Number(peopleInput.value)){
-    seatAvailability.textContent = timeSelect.disabled ? dateAvailability.textContent : '日時と人数を選ぶと残席を表示します。';
-    document.querySelectorAll('[data-remaining]').forEach(el => { el.textContent = timeSelect.disabled ? '受付不可' : '日時を選択'; });
+    seatAvailability.textContent = dateInput.value && timeSelect.disabled ? '別の日付を選択してください。' : '日時と人数を選ぶと残席を表示します。';
+    document.querySelectorAll('[data-remaining]').forEach(el => { el.textContent = dateInput.value && timeSelect.disabled ? '受付不可' : '日時を選択'; });
     seatInputs.forEach(function(input){ input.disabled = true; });
     return;
   }
+  seatInputs.forEach(input => { input.disabled = true; });
+  document.querySelectorAll('[data-remaining]').forEach(el => { el.textContent = '確認中…'; });
   seatAvailability.textContent = '残席を確認しています…';
   fetch('/api/seat-availability?date=' + encodeURIComponent(dateInput.value) + '&time=' + encodeURIComponent(timeSelect.value), {cache:'no-store'})
     .then(function(response){ if(!response.ok) throw new Error('残席を確認できませんでした。'); return response.json(); })
@@ -751,14 +825,23 @@ function refreshSeatAvailability(){
         loadAvailability();
       }else setRemaining(payload.remaining);
     })
-    .catch(function(){ if(token === seatRequestId){ seatAvailability.textContent = '残席を確認できませんでした。再読み込みしてお試しください。'; seatInputs.forEach(function(input){ input.disabled = true; }); } });
+    .catch(function(){ if(token === seatRequestId){ document.querySelectorAll('[data-remaining]').forEach(el => { el.textContent = '取得失敗'; }); seatAvailability.textContent = '残席を確認できませんでした。再読み込みしてお試しください。'; seatInputs.forEach(function(input){ input.disabled = true; }); } });
 }
 seatInputs.forEach(function(input){ input.addEventListener('change', syncSeatCards); });
 syncCourseFields();
 syncDecemberNotice();
 syncSeatCards();
 updateCountdown();
-window.addEventListener('pageshow', updateCountdown);
+window.addEventListener('pageshow', function(){
+  updateCountdown();
+  syncCourseFields();
+  syncDecemberNotice();
+});
+setInterval(function(){
+  if(document.hidden || sending) return;
+  const today = localDateString(new Date());
+  if(dateInput.min !== today || dateInput.value === today) syncReservationTimes();
+}, 60000);
 window.addEventListener('focus', loadAvailability);
 fetch('/api/course-settings')
   .then(function(response){ return response.ok ? response.json() : null; })
@@ -768,11 +851,11 @@ loadAvailability();
 
 const form = document.getElementById('reserveForm');
 const submitBtn = document.getElementById('submitBtn');
-function escapeHtml(value){ return String(value).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 const confirmBox = document.getElementById('confirmBox');
 
 form.addEventListener('submit', function(e){
   e.preventDefault();
+  if(sending) return;
 
   const rtype = document.querySelector('input[name="rtype"]:checked').value;
   const people = Number(peopleInput.value);
@@ -803,7 +886,8 @@ form.addEventListener('submit', function(e){
     return;
   }
   const requestedAt = new Date(dateInput.value + 'T' + timeSelect.value + ':00+09:00');
-  if(dateInput.value === localDateString(new Date()) && requestedAt < new Date(Date.now() + 60 * 60 * 1000)){
+  if(requestedAt < new Date(Date.now() + 60 * 60 * 1000)){
+    syncReservationTimes();
     confirmBox.className = 'confirm show err';
     confirmBox.innerHTML = '<p>当日のご予約は、希望時刻の <b>1時間前まで</b> にお願いいたします。</p>';
     confirmBox.scrollIntoView({behavior:'smooth'});
@@ -832,7 +916,7 @@ form.addEventListener('submit', function(e){
     title: 'ご予約希望を受け付けました',
     action_url: window.location.origin + '/cancel.html',
     action_label: 'ご予約をキャンセルする',
-    action_note: 'ご予約内容の変更・キャンセルは、下のボタンからお手続きいただけます。',
+    action_note: 'キャンセルは下のボタンからお手続きください。変更は店舗へお電話ください。',
     subject: '【福林楼】予約希望を受け付けました',
     message: 'このたびは福林楼へご予約いただき、誠にありがとうございます。\n\n以下の内容で、ご予約希望を承りました。\n\n【ご予約内容】\nご予約の種類：' + (rtype === 'course' ? 'コース料理' : 'お席のみ') + '\nご来店日時：' + document.getElementById('f_date').value + ' ' + document.getElementById('f_time').value + '\n人数：' + people + '名\nお席のご希望：' + (selectedSeat ? selectedSeat.value : '特になし') + '\n\n店舗にて内容を確認後、必要に応じてご連絡いたします。'
   };
@@ -851,6 +935,8 @@ form.addEventListener('submit', function(e){
       return payload;
     });
   }).then(function(payload){
+    params.public_ref = payload.publicRef;
+    params.message += '\n受付番号：' + payload.publicRef;
     if(payload.price){
       params.course_price = amountSummary(payload.price, people);
       params.reservation_amount = formatYen(payload.price.total);
@@ -871,8 +957,9 @@ form.addEventListener('submit', function(e){
       (result.mailSent
         ? '<p>ご入力のメールアドレスに確認メールをお送りしました。</p>'
         : '<p>ご予約は受け付けましたが、確認メールを送信できませんでした。お手数ですが、店舗までお電話ください。</p>') +
-      '<p>お急ぎの場合はお電話でお願いします <b>092-481-1369</b>（受付時間 11:30〜14:00、17:30〜22:00）</p>';
+      '<p>お急ぎの場合はお電話でお願いします <b>092-481-1369</b>（月〜土 11:30〜14:00／毎日 17:30〜22:00、休業日を除く）</p>';
     form.reset();
+    document.getElementById('seatDetails').open = false;
     syncCourseFields();
     syncDecemberNotice();
     syncSeatCards();
@@ -881,7 +968,7 @@ form.addEventListener('submit', function(e){
     loadAvailability();
     confirmBox.className = 'confirm show err';
     confirmBox.innerHTML =
-      '<p>申し訳ございません。' + escapeHtml(err && err.message ? err.message : '送信に失敗しました。') + ' お急ぎの場合はお電話でお願いします <b>092-481-1369</b>（受付時間 11:30〜14:00、17:30〜22:00）</p>';
+      '<p>申し訳ございません。' + escapeHtml(err && err.message ? err.message : '送信に失敗しました。') + ' お急ぎの場合はお電話でお願いします <b>092-481-1369</b>（月〜土 11:30〜14:00／毎日 17:30〜22:00、休業日を除く）</p>';
     confirmBox.scrollIntoView({behavior:'smooth'});
     console.error(err);
   }).finally(function(){
