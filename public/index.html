@@ -198,7 +198,6 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
               <option value="福林コース">福林コース（お一人様 3,000円）</option>
               <option value="招福コース">招福コース（お一人様 3,500円）</option>
               <option value="家族コース">家族コース（2〜4名様 合計 5,800円）</option>
-              <option value="まだ決めていない・相談したい">まだ決めていない・相談したい</option>
             </select>
             <div class="course-guide" id="courseGuide" aria-live="polite"></div>
         </div></div>
@@ -452,11 +451,7 @@ function rebuildCourseOptions(){
     option.textContent = name;
     courseSelect.appendChild(option);
   });
-  const consultation = document.createElement('option');
-  consultation.value = 'まだ決めていない・相談したい';
-  consultation.textContent = 'まだ決めていない・相談したい';
-  courseSelect.appendChild(consultation);
-  if(courseDetails[selected] || selected === consultation.value) courseSelect.value = selected;
+  if(courseDetails[selected]) courseSelect.value = selected;
 }
 function applyCourseSettings(settings){
   if(!settings || !Array.isArray(settings.courses) || !settings.courses.length) return;
