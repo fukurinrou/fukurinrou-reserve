@@ -186,8 +186,9 @@ fieldset,.row>*,input,select,textarea{min-width:0;max-width:100%}
         <legend>ご予約の種類</legend>
         <div class="radio-group" id="typeGroup">
           <label><input type="radio" name="rtype" value="course" checked> コース料理</label>
-          <label><input type="radio" name="rtype" value="seat"> お席のみ</label>
+          <label><input type="radio" name="rtype" value="seat" aria-describedby="seatPriceNote"> お席のみ</label>
         </div>
+        <p id="seatPriceNote" class="seat-note" hidden>お料理・お飲み物は、ご来店当日の店内メニュー価格でご提供します。</p>
       </fieldset>
 
       <fieldset id="courseFields">
@@ -656,6 +657,7 @@ function syncCourseGuide(){
 function syncCourseFields(){
   const val = document.querySelector('input[name="rtype"]:checked').value;
   courseFields.classList.toggle('show', val === 'course');
+  document.getElementById('seatPriceNote').hidden = val !== 'seat';
   if(val === 'course'){
     const detail = courseDetails[courseSelect.value];
     const minimum = detail ? detail.minPeople : 1;
